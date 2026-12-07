@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>卷积计算器</title>
+<style>
+:root{
+  --bg:#f5f8fe;
+  --card:#ffffff;
+  --line:#dfe7f5;
+  --text:#101d33;
+  --muted:#7c8ba6;
+  --accent:#2f6fed;
+  --accent-soft:#eaf2ff;
+  --field:#ffffff;
+  --field-line:#d9e3f3;
+}
+*{box-sizing:border-box}
+body{
+  margin:0; padding:22px 18px 44px; background:var(--bg); color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+}
+.wrap{max-width:1080px;margin:0 auto}
+.head{position:relative}
+h1{font-size:21px;margin:0 0 6px;letter-spacing:.5px}
+.sub{font-size:13px;color:var(--muted);margin:0 0 20px;line-height:1.8}
+.sub code{background:var(--accent-soft);color:var(--accent);padding:1px 5px;border-radius:4px}
+.sub math{font-size:15px;color:var(--text)}
+.card{
+  background:var(--card); border:1px solid var(--line); border-radius:14px;
+  padding:16px 18px 18px; margin-bottom:14px;
+}
+
+/* 菜单栏 */
+.menu-wrap{position:absolute;top:0;left:0;transform:translateX(calc(-100% - 14px))}
+.menu-btn{
+  display:flex;flex-direction:column;align-items:center;gap:5px;
+  padding:7px 9px;border-radius:10px;border:1px solid var(--line);
+  background:var(--card);color:var(--text);cursor:pointer;font-family:inherit;transition:.15s;
+}
+.menu-btn:hover{border-color:var(--accent);color:var(--accent)}
+.bars{display:flex;flex-direction:column;gap:4px;width:18px}
+.bars i{display:block;height:2px;border-radius:2px;background:currentColor}
+.menu-label{font-size:11px;line-height:1;color:var(--muted)}
+.menu{
+  position:absolute;top:calc(100% + 8px);left:0;min-width:180px;padding:6px;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;
+  box-shadow:0 8px 24px rgba(16,29,51,.12);z-index:8;
+}
+.menu[hidden]{display:none}
+.menu-item{
+  display:block;width:100%;padding:9px 12px;border:0;border-radius:8px;
+  background:none;color:var(--text);font-size:14px;text-align:left;cursor:pointer;font-family:inherit;
+}
+.menu-item:hover{background:var(--accent-soft)}
+.menu-item.active{color:var(--accent);font-weight:600}
+
+.seq-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.seq-title{font-size:15px;font-weight:600}
+.seq-title .tag{color:var(--accent);font-family:ui-monospace,Menlo,Consolas,monospace}
+.len{display:flex;align-items:center;gap:6px;margin-left:auto;font-size:13px;color:var(--muted)}
+.len button{
+  width:32px;height:32px;border-radius:9px;border:1px solid var(--line);
+  background:var(--field);color:var(--text);font-size:17px;line-height:1;cursor:pointer;
+  transition:.15s;
+}
+.len button:hover{border-color:var(--accent);color:var(--accent)}
+.len button:active{transform:scale(.94)}
+.len input{
+  width:66px;height:32px;text-align:center;border-radius:9px;border:1px solid var(--field-line);
+  background:var(--field);color:var(--text);font-size:14px;font-family:ui-monospace,monospace;
+}
+.len input:focus{outline:none;border-color:var(--accent)}
+
+.bulk{margin-bottom:12px}
+.bulk textarea{
+  width:100%;min-height:58px;resize:vertical;padding:12px 14px;border-radius:10px;
+  border:1px solid var(--field-line);background:var(--field);color:var(--text);
+  font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15.5px;line-height:1.6;
+  transition:.15s;
+}
+.bulk textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+
+.cells{
+  display:grid; grid-template-columns:repeat(auto-fill,minmax(82px,1fr));
+  gap:8px; min-height:92px; align-content:start;
+}
+.cell{display:flex;flex-direction:column;gap:3px}
+.cell .idx{
+  font-size:11.5px;font-weight:600;color:var(--accent);text-align:center;
+  font-family:ui-monospace,Menlo,Consolas,monospace;
+}
+.cell input{
+  width:100%;height:48px;text-align:center;font-size:16px;border-radius:9px;
+  border:1px solid var(--field-line);background:var(--field);color:var(--text);
+  font-family:ui-monospace,Menlo,Consolas,monospace;transition:.15s;
+}
+.cell input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.cell input::-webkit-outer-spin-button,.cell input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+
+/* 结果区标题栏：单独占一行，与结果框拉开距离 */
+.out-head{margin-bottom:18px}
+.out-head .out-title{
+  font-size:15px;font-weight:600;color:var(--accent);
+  font-family:ui-monospace,Menlo,Consolas,monospace;line-height:1.5;
+}
+.out-head .info{
+  display:block;margin-top:9px;font-size:13.5px;color:var(--muted);line-height:1.7;
+}
+
+.out{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));
+  gap:12px 10px;min-height:172px;align-content:start;margin-top:2px;
+}
+.res{display:flex;flex-direction:column;gap:4px;min-width:0}
+.res .rn{
+  font-size:11.5px;font-weight:600;color:var(--accent);text-align:center;
+  font-family:ui-monospace,Menlo,Consolas,monospace;
+}
+.res .rn sub{font-size:9px;line-height:0}
+.res .rv{
+  background:var(--accent-soft);border:1px solid var(--line);border-radius:10px;
+  min-height:48px;padding:10px 6px;display:flex;align-items:center;justify-content:center;
+  text-align:center;font-size:19px;font-weight:600;word-break:break-all;line-height:1.3;
+  font-family:ui-monospace,Menlo,Consolas,monospace;
+}
+.out .empty{color:var(--muted);font-size:14px;padding:20px 4px}
+
+.plain{
+  margin-top:16px;padding:12px 14px;border-radius:10px;background:#f8fbff;
+  border:1px dashed var(--line);font-family:ui-monospace,Menlo,Consolas,monospace;
+  font-size:14px;line-height:1.7;word-break:break-all;user-select:all;
+}
+.plain sub{font-size:10px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.btn{
+  height:36px;padding:0 16px;border-radius:9px;border:1px solid var(--line);
+  background:var(--field);color:var(--text);font-size:13.5px;cursor:pointer;transition:.15s;
+}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{opacity:.88;color:#fff}
+
+details{margin-top:16px;border-top:1px dashed var(--line);padding-top:12px}
+summary{cursor:pointer;font-size:13px;color:var(--muted);user-select:none}
+summary:hover{color:var(--accent)}
+.steps{
+  margin-top:10px;font-family:ui-monospace,Menlo,Consolas,monospace;
+  font-size:13px;line-height:2;overflow-x:auto;color:var(--text);
+}
+.steps div{white-space:nowrap}
+.steps sub{font-size:10px}
+.steps .step-title{margin-top:12px;font-weight:600;color:var(--accent)}
+.steps .step-title math{font-size:13px;color:var(--accent)}
+/* 计算过程每行：左列为标签，右列从等号开始；列宽在 JS 中按本组最长标签设置 */
+.steps .row{display:grid}
+.steps .row .lbl{white-space:nowrap}
+
+#toast{
+  position:fixed;left:50%;bottom:34px;transform:translate(-50%,14px);
+  background:var(--text);color:#fff;font-size:13.5px;padding:9px 18px;
+  border-radius:20px;opacity:0;pointer-events:none;transition:.25s;z-index:9;
+}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div class="menu-wrap" id="menu-wrap">
+      <button class="menu-btn" id="menu-btn" title="菜单栏">
+        <span class="bars"><i></i><i></i><i></i></span>
+        <span class="menu-label">菜单栏</span>
+      </button>
+      <div class="menu" id="menu" hidden>
+        <button class="menu-item active" data-mode="conv">卷积计算器</button>
+        <button class="menu-item" data-mode="corr">相关计算器</button>
+        <button class="menu-item" data-mode="pconv">周期卷积计算器</button>
+      </div>
+    </div>
+    <h1 id="title">卷积计算器</h1>
+  </div>
+
+  <p class="sub" id="sub"></p>
+
+  <div class="card">
+    <div class="seq-head">
+      <span class="seq-title">序列 <span class="tag" id="tag-a">a</span></span>
+      <div class="len">
+        <span>长度</span>
+        <button id="minus-a" title="减少">−</button>
+        <input id="len-a" type="number" min="1" max="128" value="3">
+        <button id="plus-a" title="增加">+</button>
+      </div>
+    </div>
+    <div class="bulk">
+      <textarea id="tx-a" rows="2" autocomplete="off" autocapitalize="off" spellcheck="false"
+        placeholder="例如：1, 2, 3, 4, 5"></textarea>
+    </div>
+    <div class="cells" id="cells-a"></div>
+  </div>
+
+  <div class="card">
+    <div class="seq-head">
+      <span class="seq-title">序列 <span class="tag" id="tag-b">b</span></span>
+      <div class="len">
+        <span>长度</span>
+        <button id="minus-b" title="减少">−</button>
+        <input id="len-b" type="number" min="1" max="128" value="2">
+        <button id="plus-b" title="增加">+</button>
+      </div>
+    </div>
+    <div class="bulk">
+      <textarea id="tx-b" rows="2" autocomplete="off" autocapitalize="off" spellcheck="false"
+        placeholder="例如：4, 5"></textarea>
+    </div>
+    <div class="cells" id="cells-b"></div>
+  </div>
+
+  <div class="card">
+    <div class="out-head">
+      <div class="out-title" id="out-title">卷积结果 y</div>
+      <span class="info" id="info"></span>
+    </div>
+    <div class="out" id="out"></div>
+    <div class="plain" id="plain"></div>
+
+    <div class="toolbar">
+      <button class="btn primary" id="copy">复制结果</button>
+      <button class="btn" id="clear">全部清零</button>
+    </div>
+
+    <details>
+      <summary>展开计算过程</summary>
+      <div class="steps" id="steps"></div>
+    </details>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+(function () {
+  const MAXLEN = 128;
+  // 求和符号，k 写在 Σ 正下方（displaystyle 使上下标位于符号上下）
+  const SIG_K = '<mstyle displaystyle="true"><munder><mo>∑</mo><mi>k</mi></munder></mstyle>';
+  // 周期卷积的求和符号：上下限分别为 n = 0 和 N − 1
+  const SIG_N = '<mstyle displaystyle="true"><munderover><mo>∑</mo>' +
+                '<mrow><mi>n</mi><mo>=</mo><mn>0</mn></mrow>' +
+                '<mrow><mi>N</mi><mo>−</mo><mn>1</mn></mrow></munderover></mstyle>';
+  // r_xy[n]：r 为主符号，xy 为右下角下标；方括号不随公式高度伸缩
+  const RXY = '<msub><mi>r</mi><mi>xy</mi></msub>' +
+              '<mo stretchy="false">[</mo><mi>n</mi><mo stretchy="false">]</mo>';
+  // 周期序列记号 x̃1、x̃2
+  const XT1 = '<msub><mover><mi>x</mi><mo>~</mo></mover><mn>1</mn></msub>';
+  const XT2 = '<msub><mover><mi>x</mi><mo>~</mo></mover><mn>2</mn></msub>';
+  const LB = '<mo stretchy="false">[</mo>';
+  const RB = '<mo stretchy="false">]</mo>';
+
+  // 序列名：波浪线用组合符号 U+0303 直接加在字母上方
+  const X1 = 'x\u0303\u2081';
+  const X2 = 'x\u0303\u2082';
+
+  const MODES = {
+    conv: {
+      title: '卷积计算器',
+      labels: ['a', 'b'],
+      outTitle: '卷积结果 y',
+      sub: '离散序列线性卷积 y[k] = Σ a[n]·b[k−n]。可直接在输入框里输入 1, 2, 3, 4, 5， 空格、逗号、分号、换行都可以分隔；下方单元格可再单独微调。'
+    },
+    corr: {
+      title: '相关计算器',
+      labels: ['x', 'y'],
+      outTitle: '相关结果 r<sub>xy</sub>',
+      sub: '<math display="block">' +
+             RXY + '<mo>=</mo>' + SIG_K + '<mi>x[k]·y[k+n]</mi>' +
+             '<mo>→</mo>' +
+             RXY + '<mo>=</mo>' + SIG_K + '<mi>x[k−n]·y[k]</mi>' +
+             '<mo>→</mo>' +
+             RXY + '<mo>=</mo><mi>x[−n]</mi><mo>*</mo><mi>y[n]</mi>' +
+           '</math>' +
+           '可直接在输入框里输入 1, 2, 3, 4, 5， 空格、逗号、分号、换行都可以分隔；下方单元格可再单独微调。'
+    },
+    pconv: {
+      title: '周期卷积计算器',
+      labels: [X1, X2],
+      outTitle: '周期卷积结果 ỹ',
+      sub: '<math display="block">' +
+             XT1 + LB + '<mi>k</mi>' + RB + '<mo>*</mo>' + XT2 + LB + '<mi>k</mi>' + RB +
+             '<mo>=</mo>' + SIG_N + XT1 + LB + '<mi>n</mi>' + RB +
+             XT2 + LB + '<mi>k</mi><mo>−</mo><mi>n</mi>' + RB +
+           '</math>' +
+           '两个序列都以周期 N 延拓，N 取两个序列长度中的较大者，较短者按周期补零。' +
+           '可直接在输入框里输入 1, 2, 3, 4, 5， 空格、逗号、分号、换行都可以分隔；下方单元格可再单独微调。'
+    }
+  };
+
+  // 结果的显示名（html 用于页面，text 用于复制）
+  const RES = {
+    conv: { html: 'y', text: 'y' },
+    corr: { html: 'r<sub>xy</sub>', text: 'r_xy' },
+    pconv: { html: 'ỹ', text: 'ỹ' }
+  };
+
+  // 每个模式各自保存两个序列。a 对应第一个序列，b 对应第二个序列。
+  const data = {
+    conv: { a: [1, 2, 3], b: [4, 5] },
+    corr: { a: [1, 2, 3], b: [4, 5] },
+    pconv: { a: [1, 2, 3], b: [4, 5] }
+  };
+  let mode = 'conv';
+  let plainText = '';
+
+  function el(id) { return document.getElementById(id); }
+  function D() { return data[mode]; }
+  function labelOf(key) { return MODES[mode].labels[key === 'a' ? 0 : 1]; }
+
+  function fmt(x) {
+    if (!Number.isFinite(x)) return '—';
+    if (Math.abs(x) < 1e-12) x = 0;
+    const r = Math.round(x * 1e10) / 1e10;
+    if (r !== 0 && (Math.abs(r) >= 1e15 || Math.abs(r) < 1e-6)) {
+      return r.toExponential(6).replace(/\.?0+e/, 'e');
+    }
+    return String(r);
+  }
+
+  function esc(v) {
+    return String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  }
+
+  // 全角转半角：数字、逗号、分号、减号、小数点、括号等一并转换
+  function normalize(txt) {
+    return String(txt)
+      .replace(/[\uFF01-\uFF5E]/g, function (ch) {
+        return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0);
+      })
+      .replace(/\u3000/g, ' ')      // 全角空格
+      .replace(/\u3001/g, ',');     // 顿号
+  }
+
+  // 分隔符：空格 / 制表符 / 换行 / 逗号 / 分号 / 竖线
+  function parseList(txt) {
+    const parts = normalize(txt)
+      .split(/[\s,;|]+/)
+      .filter(function (s) { return s !== ''; });
+    const out = [];
+    for (let i = 0; i < parts.length; i++) {
+      const n = Number(parts[i]);
+      if (Number.isFinite(n)) out.push(n);
+      if (out.length >= MAXLEN) break;
+    }
+    return out;
+  }
+
+  // ---------- 菜单 ----------
+  const menuBtn = el('menu-btn');
+  const menu = el('menu');
+
+  function setMenu(open) {
+    menu.hidden = !open;
+  }
+
+  menuBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    setMenu(menu.hidden);
+  });
+
+  menu.querySelectorAll('.menu-item').forEach(function (item) {
+    item.addEventListener('click', function () {
+      mode = item.dataset.mode;
+      setMenu(false);
+      applyMode();
+    });
+  });
+
+  document.addEventListener('click', function (e) {
+    if (!el('menu-wrap').contains(e.target)) setMenu(false);
+  });
+
+  // ---------- 模式切换 ----------
+  function applyMode() {
+    const cfg = MODES[mode];
+    el('title').textContent = cfg.title;
+    el('sub').innerHTML = cfg.sub;
+    el('tag-a').innerHTML = cfg.labels[0];
+    el('tag-b').innerHTML = cfg.labels[1];
+    el('out-title').innerHTML = cfg.outTitle;
+    document.querySelectorAll('.menu-item').forEach(function (item) {
+      item.classList.toggle('active', item.dataset.mode === mode);
+    });
+    renderCells('a');
+    renderCells('b');
+    syncText('a', true);
+    syncText('b', true);
+    compute();
+  }
+
+  // ---------- 渲染 ----------
+  function renderCells(name) {
+    const arr = D()[name];
+    el('cells-' + name).innerHTML = arr.map(function (v, i) {
+      return '<div class="cell">' +
+               '<span class="idx">' + labelOf(name) + '[' + i + ']</span>' +
+               '<input type="number" step="any" inputmode="decimal" data-i="' + i +
+               '" value="' + esc(v) + '">' +
+             '</div>';
+    }).join('');
+    el('len-' + name).value = arr.length || '';
+  }
+
+  function syncText(name, force) {
+    const ta = el('tx-' + name);
+    if (!force && document.activeElement === ta) return;
+    const txt = D()[name].map(fmt).join(', ');
+    if (ta.value !== txt) ta.value = txt;
+  }
+
+  function setLen(name, n) {
+    n = parseInt(n, 10);
+    const arr = D()[name];
+    if (!Number.isFinite(n)) { renderCells(name); return; }
+    n = Math.max(1, Math.min(MAXLEN, n));
+    while (arr.length < n) arr.push(0);
+    if (arr.length > n) arr.length = n;
+    renderCells(name);
+    syncText(name, true);
+    compute();
+  }
+
+  // ---------- 计算工具 ----------
+  function convolve(p, q) {
+    const out = new Array(p.length + q.length - 1).fill(0);
+    for (let i = 0; i < p.length; i++) {
+      for (let j = 0; j < q.length; j++) {
+        out[i + j] += p[i] * q[j];
+      }
+    }
+    return out;
+  }
+
+  // 下标按周期 N 取模
+  function modN(v, N) { return ((v % N) + N) % N; }
+
+  // 结果框与输出文本（页面显示带下标，复制用纯文本）
+  function showValues(ns, vals) {
+    const lab = RES[mode];
+    el('out').innerHTML = vals.map(function (v, i) {
+      return '<div class="res"><span class="rn">' + lab.html + '[' + ns[i] + ']</span>' +
+             '<div class="rv">' + fmt(v) + '</div></div>';
+    }).join('');
+    el('plain').innerHTML = lab.html + ' = [' + vals.map(fmt).join(', ') + ']';
+    plainText = lab.text + ' = [' + vals.map(fmt).join(', ') + ']';
+  }
+
+  function showEmpty() {
+    const lab = RES[mode];
+    el('out').innerHTML = '<div class="empty">请输入两个序列的数值</div>';
+    el('plain').innerHTML = lab.html + ' = []';
+    plainText = lab.text + ' = []';
+    el('info').textContent = '';
+    el('steps').innerHTML = '';
+  }
+
+  function title(html) {
+    const d = document.createElement('div');
+    d.className = 'step-title';
+    d.innerHTML = html;
+    return d;
+  }
+
+  // 本组所有标签中最宽的一个，再加一个字符的间距，作为“=”所在列的宽度（单位 ch）
+  // 下标宽度约为普通字符的 0.6 倍，所以 r_xy 按 2.2 个字符计
+  function labelWidth(ns, isCorr) {
+    const widths = ns.map(function (n) {
+      return (isCorr ? 2.2 : 1) + ('[' + n + ']').length;
+    });
+    return Math.max.apply(null, widths) + 1;
+  }
+
+  // 计算过程的一行：左列为标签，右列以“=”开头
+  function row(labelHtml, restText, widthCh) {
+    const d = document.createElement('div');
+    d.className = 'row';
+    d.style.gridTemplateColumns = widthCh + 'ch 1fr';
+    d.innerHTML = '<span class="lbl">' + labelHtml + '</span><span>' + restText + '</span>';
+    return d;
+  }
+
+  // ---------- 卷积计算 ----------
+  function computeConv() {
+    const a = D().a, b = D().b;
+    const steps = el('steps');
+    steps.innerHTML = '';
+    if (a.length === 0 || b.length === 0) { showEmpty(); return; }
+
+    const y = convolve(a, b);
+    const ns = y.map(function (_, i) { return i; });
+    showValues(ns, y);
+
+    el('info').textContent =
+      'a 长度 ' + a.length + '　｜　b 长度 ' + b.length +
+      '　｜　y 长度 ' + a.length + ' + ' + b.length + ' − 1 = ' + y.length;
+
+    steps.appendChild(title(
+      '按卷积定义计算：<math><mi>y[n]</mi><mo>=</mo>' + SIG_K + '<mi>a[k]·b[n−k]</mi></math>'
+    ));
+    const w = labelWidth(ns, false);
+    for (let n = 0; n < y.length; n++) {
+      const terms = [];
+      for (let k = 0; k < a.length; k++) {
+        const m = n - k;
+        if (m >= 0 && m < b.length) terms.push(fmt(a[k]) + '×' + fmt(b[m]));
+      }
+      steps.appendChild(row('y[' + n + ']', '= ' + terms.join(' + ') + ' = ' + fmt(y[n]), w));
+    }
+  }
+
+  // ---------- 相关计算 ----------
+  function computeCorr() {
+    const x = D().a, yv = D().b;
+    const steps = el('steps');
+    steps.innerHTML = '';
+    if (x.length === 0 || yv.length === 0) { showEmpty(); return; }
+
+    const Lx = x.length, Ly = yv.length;
+    const start = -(Lx - 1);
+    const N = Lx + Ly - 1;
+    const ns = [];
+    for (let p = 0; p < N; p++) ns.push(start + p);
+
+    // 按相关定义：r_xy[n] = Σk x[k]·y[k+n]
+    const rDef = ns.map(function (n) {
+      let s = 0;
+      for (let k = 0; k < Lx; k++) {
+        const j = k + n;
+        if (j >= 0 && j < Ly) s += x[k] * yv[j];
+      }
+      return s;
+    });
+    showValues(ns, rDef);
+
+    el('info').textContent =
+      'x 长度 ' + Lx + '　｜　y 长度 ' + Ly +
+      '　｜　r 长度 ' + Lx + ' + ' + Ly + ' − 1 = ' + N +
+      '　｜　n 从 ' + start + ' 到 ' + (Ly - 1);
+
+    const w = labelWidth(ns, true);
+
+    // 第一段：按相关定义计算
+    steps.appendChild(title(
+      '按相关定义计算：<math>' + RXY + '<mo>=</mo>' + SIG_K + '<mi>x[k]·y[k+n]</mi></math>'
+    ));
+    ns.forEach(function (n, p) {
+      const terms = [];
+      for (let k = 0; k < Lx; k++) {
+        const j = k + n;
+        if (j >= 0 && j < Ly) terms.push(fmt(x[k]) + '×' + fmt(yv[j]));
+      }
+      steps.appendChild(row('r<sub>xy</sub>[' + n + ']', '= ' + terms.join(' + ') + ' = ' + fmt(rDef[p]), w));
+    });
+
+    // 第二段：按卷积定义计算，即 r_xy[n] = x[−n] * y[n]
+    steps.appendChild(title(
+      '按卷积定义计算：<math>' + RXY + '<mo>=</mo><mi>x[−n]</mi><mo>*</mo><mi>y[n]</mi></math>'
+    ));
+    // xr[i] = x[−n]，其中 n = start + i
+    const xr = x.slice().reverse();
+    const c = convolve(xr, yv);
+    ns.forEach(function (n, p) {
+      const terms = [];
+      for (let i = 0; i < Lx; i++) {
+        const j = p - i;
+        if (j >= 0 && j < Ly) terms.push(fmt(xr[i]) + '×' + fmt(yv[j]));
+      }
+      steps.appendChild(row('r<sub>xy</sub>[' + n + ']', '= ' + terms.join(' + ') + ' = ' + fmt(c[p]), w));
+    });
+  }
+
+  // ---------- 周期卷积计算 ----------
+  function computePconv() {
+    const x1 = D().a, x2 = D().b;
+    const steps = el('steps');
+    steps.innerHTML = '';
+    if (x1.length === 0 || x2.length === 0) { showEmpty(); return; }
+
+    // 周期 N 取两个序列长度的较大者，较短者补零
+    const N = Math.max(x1.length, x2.length);
+    const p1 = x1.slice();
+    const p2 = x2.slice();
+    while (p1.length < N) p1.push(0);
+    while (p2.length < N) p2.push(0);
+
+    const ns = [];
+    for (let k = 0; k < N; k++) ns.push(k);
+
+    // 周期卷积：y[k] = Σ n=0..N-1 x1[n]·x2[(k−n) mod N]
+    const y = ns.map(function (k) {
+      let s = 0;
+      for (let n = 0; n < N; n++) {
+        s += p1[n] * p2[modN(k - n, N)];
+      }
+      return s;
+    });
+    showValues(ns, y);
+
+    el('info').textContent =
+      '周期 N = ' + N + '（取两序列长度的较大者）' +
+      '　｜　结果长度 ' + N + '，以 ' + N + ' 为周期重复';
+
+    steps.appendChild(title(
+      '按周期卷积定义计算：<math>' +
+      XT1 + LB + '<mi>k</mi>' + RB + '<mo>*</mo>' + XT2 + LB + '<mi>k</mi>' + RB +
+      '<mo>=</mo>' + SIG_N + XT1 + LB + '<mi>n</mi>' + RB +
+      XT2 + LB + '<mi>k</mi><mo>−</mo><mi>n</mi>' + RB + '</math>'
+    ));
+
+    const w = labelWidth(ns, false);
+    ns.forEach(function (k) {
+      const terms = [];
+      for (let n = 0; n < N; n++) {
+        terms.push(fmt(p1[n]) + '×' + fmt(p2[modN(k - n, N)]));
+      }
+      steps.appendChild(row('ỹ[' + k + ']', '= ' + terms.join(' + ') + ' = ' + fmt(y[k]), w));
+    });
+  }
+
+  function compute() {
+    if (mode === 'conv') computeConv();
+    else if (mode === 'corr') computeCorr();
+    else computePconv();
+  }
+
+  // ---------- 事件 ----------
+  ['a', 'b'].forEach(function (name) {
+    const ta = el('tx-' + name);
+    const grid = el('cells-' + name);
+
+    el('len-' + name).addEventListener('change', function (e) { setLen(name, e.target.value); });
+    el('plus-' + name).addEventListener('click', function () {
+      setLen(name, (D()[name].length || 0) + 1);
+    });
+    el('minus-' + name).addEventListener('click', function () {
+      setLen(name, (D()[name].length || 0) - 1);
+    });
+
+    ta.addEventListener('input', function () {
+      D()[name] = parseList(ta.value);
+      renderCells(name);
+      compute();
+    });
+
+    grid.addEventListener('input', function (e) {
+      const inp = e.target;
+      if (!inp.dataset || inp.dataset.i === undefined) return;
+      const v = inp.value;
+      D()[name][+inp.dataset.i] = (v === '' || Number.isNaN(Number(v))) ? 0 : Number(v);
+      syncText(name);
+      compute();
+    });
+
+    grid.addEventListener('paste', function (e) {
+      const txt = (e.clipboardData || window.clipboardData).getData('text') || '';
+      const nums = parseList(txt);
+      if (nums.length < 2) return;
+      e.preventDefault();
+      const start = +e.target.dataset.i || 0;
+      const arr = D()[name].slice(0, start);
+      nums.forEach(function (n) { if (arr.length < MAXLEN) arr.push(n); });
+      D()[name] = arr;
+      renderCells(name);
+      syncText(name, true);
+      compute();
+    });
+  });
+
+  el('clear').addEventListener('click', function () {
+    ['a', 'b'].forEach(function (name) {
+      const arr = D()[name].length ? D()[name] : [0];
+      D()[name] = arr.map(function () { return 0; });
+      renderCells(name);
+      syncText(name, true);
+    });
+    compute();
+  });
+
+  el('copy').addEventListener('click', function () {
+    const text = plainText;
+    function done() { toast('已复制结果'); }
+    function fallback() {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); done(); }
+      catch (err) { toast('复制失败，请手动选中'); }
+      document.body.removeChild(ta);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(fallback);
+    } else {
+      fallback();
+    }
+  });
+
+  let toastTimer = null;
+  function toast(msg) {
+    const t = el('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 1600);
+  }
+
+  applyMode();
+})();
+</script>
+</body>
+</html>
